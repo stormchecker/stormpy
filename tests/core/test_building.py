@@ -194,6 +194,8 @@ class TestBuilding:
 
     def test_build_symbolic_ma(self):
         program = stormpy.parse_prism_program(get_example_path("ma", "simple.ma"))
+        with pytest.raises(StormError, match="Convert the program to Jani first"):
+            stormpy.build_symbolic_model(program)
         jani_model, _ = program.to_jani([])
         model = stormpy.build_symbolic_model(jani_model)
         assert type(model) is stormpy.models.SymbolicMA[stormpy.models.DdType.Sylvan, float]

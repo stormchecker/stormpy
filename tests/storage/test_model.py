@@ -4,6 +4,7 @@ import stormpy
 from helpers.helper import get_example_path
 import gc
 import pytest
+from stormpy.exceptions import StormError
 
 
 def test_parameters_of_model():
@@ -355,8 +356,15 @@ class TestSymbolicSylvanModel:
     def test_build_ma(self):
         program = stormpy.parse_prism_program(get_example_path("ma", "simple.ma"))
         formula = stormpy.parse_property("P=? [ F<=2 s=2 ]", program)
-        with pytest.raises(Exception):
-            model = stormpy.build_symbolic_model(program, formula)
+        with pytest.raises(StormError, match="Convert the program to Jani first"):
+            stormpy.build_symbolic_model(program, formula)
+        jani_model, jani_properties = program.to_jani([formula])
+        model = stormpy.build_symbolic_model(jani_model, jani_properties if jani_properties else formula)
+        assert model.nr_states == 4
+        assert model.nr_transitions == 7
+        assert model.model_type == stormpy.models.ModelType.MA
+        assert not model.supports_parameters
+        assert type(model) is stormpy.models.SymbolicMA[stormpy.models.DdType.Sylvan, float]
 
     def test_build_ipomdp(self):
         model = stormpy.build_model_from_drn[stormpy.Interval](get_example_path("ipomdp", "tiny-01.drn"))

@@ -6,6 +6,7 @@
 #include <storm/modelchecker/results/ExplicitQuantitativeCheckResult.h>
 #include <storm/modelchecker/results/FilterType.h>
 #include <storm/modelchecker/results/HybridQuantitativeCheckResult.h>
+#include <storm/modelchecker/results/LexicographicCheckResult.h>
 #include <storm/modelchecker/results/SymbolicQualitativeCheckResult.h>
 #include <storm/modelchecker/results/SymbolicQuantitativeCheckResult.h>
 #include <storm/models/symbolic/StandardRewardModel.h>
@@ -55,6 +56,7 @@ void define_modelchecker_results(py::module& m) {
         .def("is_symbolic_qualitative_check_result", &CheckResult::isSymbolicQualitativeCheckResult, "Whether the result is symbolic qualitative")
         .def("is_symbolic_quantitative_check_result", &CheckResult::isSymbolicQuantitativeCheckResult, "Whether the result is symbolic quantitative")
         .def("is_hybrid_quantitative_check_result", &CheckResult::isHybridQuantitativeCheckResult, "Whether the result is hybrid quantitative")
+        .def("is_lexicographic_check_result", &CheckResult::isLexicographicCheckResult, "Whether the result is a lexicographic result")
         .def("is_result_for_all_states", &CheckResult::isResultForAllStates, "Whether the result contains values for all states")
         .def("has_scheduler", &CheckResult::hasScheduler, "Whether a scheduler is present")
         .def("filter", &CheckResult::filter, "Restrict the result to the states of the given filter", py::arg("filter"))
@@ -216,6 +218,12 @@ void define_modelchecker_results_typed(py::module& m) {
 
         stormpy::bindings::bindTemplateClass<storm::modelchecker::ExplicitParetoCurveCheckResult<ValueType>>(
             m, "ExplicitParetoCurveCheckResult", index, "Result of explicit multi-objective model checking", paretoCurveCheckResult);
+
+        using Lexicographic = storm::modelchecker::LexicographicCheckResult<ValueType>;
+        stormpy::bindings::bindTemplateClass<Lexicographic, CheckResult>(m, "LexicographicCheckResult", index,
+                                                                         "Result of lexicographic multi-objective model checking")
+            .def_property_readonly("values", &Lexicographic::getInitialStateValue, "Values of the objectives (in lexicographic order) for the initial state")
+            .def_property_readonly("state", &Lexicographic::getState, "Initial state for which the values were computed");
     }
 }
 

@@ -55,7 +55,8 @@ def model_checking(
     :param uncertainty_resolution_mode: How uncertainty is resolved. Required for interval models, not allowed otherwise.
     :param engine: (optional) Engine to use. Defaults to the sparse engine for sparse models and the DD engine for symbolic models.
     :param environment: (optional) Environment configuring the solvers. Defaults to :func:`stormpy.environments.default`.
-    :return: The model checking result, e.g. an :class:`stormpy.results.ExplicitQuantitativeCheckResult`. Use ``result[state]`` to get the value for a state together with its sound bounds as a :class:`stormpy.results.BoundedValue`, or ``result.get_value(state)`` to get the value only.
+    :return: The model checking result, e.g. an :class:`stormpy.results.ExplicitQuantitativeCheckResult`.
+        Use ``result[state]`` to get the value for a state together with its sound bounds as a :class:`stormpy.results.BoundedValue`, or ``result.get_value(state)`` to get the value only.
     """
     formula = _formula(property)
     environment = environment if environment is not None else environments.default(model)
@@ -78,9 +79,14 @@ def model_checking(
         raise StormError("Model checking of partially observable models is handled via stormpy.pomdp, unless force_fully_observable is set.")
 
     if formula.is_multi_objective_formula:
-        if engine != Engine.SPARSE or model.supports_parameters or is_interval:
+        if formula.is_tradeoff:
+            if engine == Engine.SPARSE and not model.supports_parameters and not is_interval:
+                return developer.perform_multi_objective_model_checking(environment, model, formula, produce_scheduler=extract_scheduler)
             raise StormError("Multi-objective model checking is only supported for non-parametric sparse models.")
-        return developer.perform_multi_objective_model_checking(environment, model, formula, produce_scheduler=extract_scheduler)
+        else:
+            assert formula.is_lexicographic, "Unexpected multi-objective formula type."
+            if not only_initial_states:
+                raise StormError("Lexicographic multi-objective model checking requires only_initial_states=True.")
 
     if is_interval:
         # Interval models are checked with tasks over the underlying number type

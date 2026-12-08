@@ -12,6 +12,7 @@ SymbolicQuantitativeCheckResult = _bindings.SymbolicQuantitativeCheckResult.publ
 HybridQuantitativeCheckResult = _bindings.HybridQuantitativeCheckResult.publish_as("stormpy.results.HybridQuantitativeCheckResult")
 ParetoCurveCheckResult = _bindings.ParetoCurveCheckResult.publish_as("stormpy.results.ParetoCurveCheckResult")
 ExplicitParetoCurveCheckResult = _bindings.ExplicitParetoCurveCheckResult.publish_as("stormpy.results.ExplicitParetoCurveCheckResult")
+LexicographicCheckResult = _bindings.LexicographicCheckResult.publish_as("stormpy.results.LexicographicCheckResult")
 SolutionBounds = _bindings.SolutionBounds.publish_as("stormpy.results.SolutionBounds")
 AggregatedValue = _bindings.AggregatedValue.publish_as("stormpy.results.AggregatedValue")
 FilterType = _bindings.FilterType
@@ -29,6 +30,7 @@ __all__ = [
     "HybridQuantitativeCheckResult",
     "ParetoCurveCheckResult",
     "ExplicitParetoCurveCheckResult",
+    "LexicographicCheckResult",
     "SolutionBounds",
     "AggregatedValue",
     "FilterType",

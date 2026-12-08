@@ -2,31 +2,19 @@
 
 from __future__ import annotations
 
-from enum import Enum
-
 from stormpy import developer, environments
 from stormpy.core._common import _formula, _value_type_of_model
 from stormpy import Interval, Rational, RationalInterval
 from stormpy.developer import (
     CheckResult,
     CheckTask,
+    Engine,
     Environment,
     ModelCheckerHint,
     Property,
     UncertaintyResolutionMode,
 )
 from stormpy.exceptions import StormError
-
-
-class Engine(Enum):
-    """Engine used for building models and model checking."""
-
-    SPARSE = "sparse"
-    """Explicit (sparse) engine. Requires a sparse model."""
-    DD = "dd"
-    """Symbolic engine based on decision diagrams. Requires a symbolic model."""
-    HYBRID = "hybrid"
-    """Hybrid engine combining decision diagrams and explicit numerical computations. Requires a symbolic model."""
 
 
 def model_checking(
@@ -61,14 +49,16 @@ def model_checking(
     environment = environment if environment is not None else environments.default(model)
     if engine is None:
         engine = Engine.SPARSE if model.is_sparse_model else Engine.DD
+    if engine not in (Engine.SPARSE, Engine.DD, Engine.HYBRID):
+        raise StormError(f"The {engine} engine is not supported for model checking. Use Engine.SPARSE, Engine.DD or Engine.HYBRID.")
     if engine == Engine.SPARSE:
         if not model.is_sparse_model:
             raise StormError("The sparse engine requires a sparse model.")
     else:
         if not model.is_symbolic_model:
-            raise StormError(f"The {engine.value} engine requires a symbolic model.")
+            raise StormError(f"The {engine} engine requires a symbolic model.")
         if extract_scheduler or hint is not None:
-            raise StormError(f"The {engine.value} engine does not support extracting schedulers or hints.")
+            raise StormError(f"The {engine} engine does not support extracting schedulers or hints.")
 
     value_type = _value_type_of_model(model)
     is_interval = value_type in (Interval, RationalInterval)

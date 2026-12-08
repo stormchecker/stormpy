@@ -7,11 +7,11 @@ from collections.abc import Iterable
 from stormpy import developer, environments
 from stormpy.developer import storage
 from stormpy.core._common import PathLike, _formulas, _path
-from stormpy.core._modelchecking import Engine
 from stormpy import Interval, Rational, RationalFunction, RationalInterval
 from stormpy._template import _deduce_default, _template_function
 from stormpy.developer import (
     DirectEncodingParserOptions,
+    Engine,
     Environment,
     ExplicitModelParserOptions,
     Property,
@@ -100,6 +100,8 @@ def build_model(
     :return: The model in sparse representation (e.g. a sparse DTMC) or in symbolic representation (e.g. a symbolic DTMC).
     :raises TypeError: If the value type is not supported.
     """
+    if engine not in (Engine.SPARSE, Engine.DD, Engine.HYBRID):
+        raise StormError(f"The {engine} engine is not supported for building models. Use Engine.SPARSE, Engine.DD or Engine.HYBRID.")
     if engine != Engine.SPARSE:
         if options is not None:
             raise StormError("Builder options are only supported for sparse models (Engine.SPARSE).")

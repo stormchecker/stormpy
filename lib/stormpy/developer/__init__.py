@@ -86,4 +86,5 @@ build_symbolic_model = _TemplateFunction("stormpy.developer.build_symbolic_model
 make_explicit_model_builder = _TemplateFunction(
     "stormpy.developer.make_explicit_model_builder", _core, parameters=("ValueType",), deduce=_deduce_default(float)
 )
+can_handle = _TemplateFunction("stormpy.developer.can_handle", _core, parameters=("ValueType",), deduce=_deduce_default(float))
 build_explicit_drn_model = _TemplateFunction("stormpy.developer.build_explicit_drn_model", _core, parameters=("ValueType",), deduce=_deduce_default(float))

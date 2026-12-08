@@ -141,7 +141,8 @@ def build_symbolic_model(
     :param environment: (optional) Environment configuring the decision diagram libraries. Defaults to :func:`stormpy.environments.default`.
     :return: The model in symbolic representation, e.g. a symbolic DTMC.
     :raises TypeError: If the value type is not supported.
-    :raises StormError: If a Markov automaton is given as Prism program. Convert it to Jani first via ``program.to_jani(properties)``.
+    :raises StormError: If a Markov automaton is given as Prism program.
+        Convert it to Jani first via ``program.to_jani()`` (or ``program.to_jani(properties)``).
     """
     build = developer.build_symbolic_model[value_type]
     if value_type is not RationalFunction:
@@ -152,7 +153,7 @@ def build_symbolic_model(
     if isinstance(program, storage.PrismProgram) and program.model_type == storage.PrismModelType.MA:
         raise StormError(
             "Symbolic models of Markov automata cannot be built from Prism programs. "
-            "Convert the program to Jani first via program.to_jani(properties) and build the model from the Jani model."
+            "Convert the program to Jani first via program.to_jani() (or program.to_jani(properties)) and build the model from the Jani model."
         )
     formulas = _formulas(properties)
     environment = environment if environment is not None else environments._default_for_value_type(value_type)

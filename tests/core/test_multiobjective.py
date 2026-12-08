@@ -1,9 +1,11 @@
 import math
 
+import pytest
 import stormpy
+from stormpy.exceptions import StormError
 from helpers.helper import get_example_path
 
-from configurations import plotting, numpy_avail
+from configurations import plotting, numpy_avail, pars, spot
 
 
 def assert_pareto_approximation(result, expected_vertices, precision):
@@ -89,3 +91,42 @@ class TestWeightedObjectiveModelChecking:
         model = stormpy.build_model[stormpy.Rational](prism_program, prop)
         assert model.is_exact
         self._check_maze_weighted_objective(model, prop)
+
+
+@pytest.mark.parametrize(
+    "folder, file, formula, value_type, engine",
+    [
+        ("dtmc", "die.pm", 'multilex(P=? [F "one"], P=? [F "two"])', float, stormpy.Engine.SPARSE),
+        ("mdp", "prob_sched.nm", "multilex(Pmax=? [F y=1], Pmax=? [F y=2])", float, stormpy.Engine.DD),
+        pytest.param("pmdp", "two_dice.nm", 'multilex(Pmax=? [F "two"], Pmax=? [F "three"])', stormpy.RationalFunction, stormpy.Engine.SPARSE, marks=pars),
+    ],
+)
+def test_lexicographic_unsupported(folder, file, formula, value_type, engine):
+    program = stormpy.parse_prism_program(get_example_path(folder, file))
+    prop = stormpy.parse_property(formula, program)
+    model = stormpy.build_model[value_type](program, prop, engine=engine)
+    with pytest.raises(StormError, match="only supported for non-parametric sparse MDPs"):
+        stormpy.model_checking(model, prop, only_initial_states=True, engine=engine)
+
+
+@spot
+@pytest.mark.parametrize("value_type", [float, stormpy.Rational])
+def test_lexicographic(value_type):
+    program = stormpy.parse_prism_program(get_example_path("mdp", "prob_sched.nm"))
+    prop = stormpy.parse_property("multilex(Pmax=? [GF y=2], Pmax=? [GF y=1], Pmax=? [GF y=3])", program)
+    model = stormpy.build_model[value_type](program, prop)
+
+    with pytest.raises(StormError, match="requires only_initial_states=True"):
+        stormpy.model_checking(model, prop)
+
+    result = stormpy.model_checking(model, prop, only_initial_states=True)
+    assert type(result) is stormpy.results.LexicographicCheckResult[value_type]
+    assert result.is_lexicographic_check_result()
+    assert result.state in model.initial_states
+    expected = [1, value_type(1) / 2, 0]
+    assert len(result.values) == len(expected)
+    for value, expected_value in zip(result.values, expected):
+        if value_type is float:
+            assert math.isclose(value, expected_value, abs_tol=1e-6)
+        else:
+            assert value == expected_value

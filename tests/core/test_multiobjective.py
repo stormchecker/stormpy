@@ -5,7 +5,7 @@ import stormpy
 from stormpy.exceptions import StormError
 from helpers.helper import get_example_path
 
-from configurations import plotting, numpy_avail, spot
+from configurations import plotting, numpy_avail, pars, spot
 
 
 def assert_pareto_approximation(result, expected_vertices, precision):
@@ -91,6 +91,22 @@ class TestWeightedObjectiveModelChecking:
         model = stormpy.build_model[stormpy.Rational](prism_program, prop)
         assert model.is_exact
         self._check_maze_weighted_objective(model, prop)
+
+
+@pytest.mark.parametrize(
+    "folder, file, formula, value_type, engine",
+    [
+        ("dtmc", "die.pm", 'multilex(P=? [F "one"], P=? [F "two"])', float, stormpy.Engine.SPARSE),
+        ("mdp", "prob_sched.nm", "multilex(Pmax=? [F y=1], Pmax=? [F y=2])", float, stormpy.Engine.DD),
+        pytest.param("pmdp", "two_dice.nm", 'multilex(Pmax=? [F "two"], Pmax=? [F "three"])', stormpy.RationalFunction, stormpy.Engine.SPARSE, marks=pars),
+    ],
+)
+def test_lexicographic_unsupported(folder, file, formula, value_type, engine):
+    program = stormpy.parse_prism_program(get_example_path(folder, file))
+    prop = stormpy.parse_property(formula, program)
+    model = stormpy.build_model[value_type](program, prop, engine=engine)
+    with pytest.raises(StormError, match="only supported for non-parametric sparse MDPs"):
+        stormpy.model_checking(model, prop, only_initial_states=True, engine=engine)
 
 
 @spot

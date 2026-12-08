@@ -15,6 +15,7 @@ from stormpy.developer import (
     Property,
     UncertaintyResolutionMode,
 )
+from stormpy.developer.storage import ModelType
 from stormpy.exceptions import StormError
 
 
@@ -85,6 +86,8 @@ def model_checking(
             raise StormError("Multi-objective model checking is only supported for non-parametric sparse models.")
         else:
             assert formula.is_lexicographic, "Unexpected multi-objective formula type."
+            if not (engine == Engine.SPARSE and model.model_type == ModelType.MDP and not model.supports_parameters and not is_interval):
+                raise StormError("Lexicographic multi-objective model checking is only supported for non-parametric sparse MDPs.")
             if not only_initial_states:
                 raise StormError("Lexicographic multi-objective model checking requires only_initial_states=True.")
 

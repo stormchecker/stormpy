@@ -15,6 +15,7 @@ import csv
 import dataclasses
 import datetime
 import enum
+import html
 import multiprocessing
 import multiprocessing.connection
 import os
@@ -331,6 +332,15 @@ def _cell(task_results: list[tuple[Task, TaskResult]]) -> str:
     return text + (" †" if mismatch else "") + (" ⚠" if errors else "")
 
 
+def _html_code(text: str) -> str:
+    """
+    Format text as inline HTML code for a Markdown table.
+    Prevents issues with pipes '|' on different renderers and brackets '[...]' being interpreted as link labels.
+    """
+    escaped = html.escape(text).replace("|", "&#124;").replace("[", "&#91;").replace("]", "&#93;")
+    return "<code>" + escaped + "</code>"
+
+
 def _tables(results: dict[Task, TaskResult]) -> list[str]:
     """Create one overview table per model type, with the property categories as rows and the engines as columns."""
     lines = []
@@ -369,11 +379,13 @@ def _tables(results: dict[Task, TaskResult]) -> list[str]:
                 note += " Storm's static check accepts some combinations (see mismatches.csv)."
             lines += [note, ""]
             continue
+        # Formula checked for each property on this model type
+        example_formulas = {task.category: _html_code(task.formula) for task in results if task.model_type == model_type}
         # Write table header
-        lines += ["| Property | " + " | ".join(shown_engines) + " |", "|---" * (len(shown_engines) + 1) + "|"]
+        lines += ["| Property | Example | " + " | ".join(shown_engines) + " |", "|---" * (len(shown_engines) + 2) + "|"]
         # Write row per property
         for index, category in enumerate(rows):
-            lines.append(f"| {category} | " + " | ".join(columns[engine][index] for engine in shown_engines) + " |")
+            lines.append(f"| {category} | {example_formulas[category]} | " + " | ".join(columns[engine][index] for engine in shown_engines) + " |")
         lines.append("")
         # Add note on unsupported engines
         if unsupported:

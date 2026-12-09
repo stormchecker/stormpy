@@ -192,12 +192,12 @@ def run_task(task: Task) -> TaskResult:
         program, properties = stormpy.instantiate_constants(program, task.constants, properties)
 
     # Workaround for symbolic builder on MA: Prism does not support it, so first convert to Jani and build from there
-    if program.model_type == stormpy.io.PrismModelType.MA and stormpy.developer.engine_from_string(task.engine) in {
-        Engine.HYBRID,
-        Engine.DD,
-        Engine.DD_SPARSE,
-        Engine.ABSTRACTION_REFINEMENT,
-    }:
+    # Interval models are not converted: the symbolic builders do not support them
+    if (
+        program.model_type == stormpy.io.PrismModelType.MA
+        and task.value_type not in ("interval", "exact interval")
+        and stormpy.developer.engine_from_string(task.engine) in {Engine.HYBRID, Engine.DD, Engine.DD_SPARSE, Engine.ABSTRACTION_REFINEMENT}
+    ):
         program, jani_properties = program.to_jani(properties)
         properties = jani_properties if jani_properties else properties
 

@@ -19,7 +19,7 @@ Storm should be built with all optional libraries (e.g., Spot for LTL); otherwis
 
 ## How it works
 
-The input is given in `inputs.toml`: a list of small models (in `models/`) and a list of property templates.
+The input is given in `inputs.toml`: a list of engines, a list of small models (in `models/`) and a list of property templates.
 Each property is checked on each model for each value type (float, exact, parametric, interval, exact interval) and each engine.
 Two checks are performed:
 
@@ -44,8 +44,9 @@ This is mostly the case if the static check accepts an actually unsupported comb
 The reverse (the static check rejects a supported combination) should not happen, because the static check should over-approximate the supported combinations.
 
 ## Extending
-
+Extend the checks by changing `inputs.toml`:
+- Engines: add an engine (by Storm's name, e.g. `expl`) in the `engines` list.
+- New model type or value type: add a model to `models/` and a `[[models]]` entry to `inputs.toml`.
+  All models use the labels `goal` and `bad`, and the reward model `r`.
 - New property: add a `[[properties]]` entry to `inputs.toml`.
   Use the placeholders `{prefix}` and `{opt}` so the formula fits all model types.
-- New model type or value type: add a model to `models/` and a `[[models]]` entry to `inputs.toml`.
-  All models use the labels `goal` and `bad` and the reward model `r`.

@@ -36,8 +36,6 @@ VALUE_TYPES = {
     "interval": stormpy.Interval,
     "exact interval": stormpy.RationalInterval,
 }
-# Engines in the order of the columns of the matrix
-ENGINES = [Engine.SPARSE, Engine.HYBRID, Engine.DD, Engine.DD_SPARSE, Engine.EXPLORATION, Engine.ABSTRACTION_REFINEMENT]
 # Engines which can be run via stormpy
 EMPIRICAL_ENGINES = {Engine.SPARSE, Engine.HYBRID, Engine.DD, Engine.DD_SPARSE}
 
@@ -103,7 +101,7 @@ def load_tasks(inputs_file: pathlib.Path) -> list[Task]:
         for value_type in model["value_types"]:
             for prop in inputs["properties"]:
                 formula = prop["formula"].replace("{prefix}", model.get("prefix", "")).replace("{opt}", model.get("opt", ""))
-                for engine in ENGINES:
+                for engine in inputs["engines"]:
                     tasks.append(
                         Task(
                             model_type=model["type"],
@@ -113,7 +111,8 @@ def load_tasks(inputs_file: pathlib.Path) -> list[Task]:
                             value_type=value_type,
                             category=prop["category"],
                             formula=formula,
-                            engine=str(engine),
+                            # Normalize the engine name, raises an error for unknown engines
+                            engine=str(stormpy.developer.engine_from_string(engine)),
                         )
                     )
     return tasks
@@ -321,7 +320,6 @@ def write_markdown(results: dict[Task, TaskResult], file: pathlib.Path, versions
         "float, exact (rational numbers), parametric (rational functions), interval and exact interval (intervals with rational bounds).",
         "",
         "- `*`: based on Storm's static check only, not checked via stormpy (e.g., engine or binding not available in stormpy).",
-        "  The static check of the abs engine is a crude over-approximation.",
         "- `†`: Storm's static check (canHandle) disagrees with model checking for at least one value type (see mismatches.csv).",
         "- `⚠`: an unexpected error or timeout occurred for at least one value type (see support_matrix.csv).",
         "- `–`: not supported according to model checking (`–*`: according to Storm's static check only).",
@@ -330,12 +328,13 @@ def write_markdown(results: dict[Task, TaskResult], file: pathlib.Path, versions
     ]
     model_types = list(dict.fromkeys(task.model_type for task in results))
     categories = list(dict.fromkeys(task.category for task in results))
+    engines = list(dict.fromkeys(task.engine for task in results))
     for model_type in model_types:
-        lines += [f"## {model_type}", "", "| Property | " + " | ".join(str(e) for e in ENGINES) + " |", "|---" * (len(ENGINES) + 1) + "|"]
+        lines += [f"## {model_type}", "", "| Property | " + " | ".join(engines) + " |", "|---" * (len(engines) + 1) + "|"]
         for category in categories:
             cells = []
-            for engine in ENGINES:
-                outcomes = [(t, o) for t, o in results.items() if t.model_type == model_type and t.category == category and t.engine == str(engine)]
+            for engine in engines:
+                outcomes = [(t, o) for t, o in results.items() if t.model_type == model_type and t.category == category and t.engine == engine]
                 cells.append(_cell(outcomes))
             lines.append(f"| {category} | " + " | ".join(cells) + " |")
         lines.append("")

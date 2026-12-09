@@ -1,4 +1,14 @@
-# Input for the Storm support matrix: Models and properties
+# Input for the Storm support matrix: Engines, models and properties
+
+# Engines given by Storm's names
+engines = [
+    "sparse",
+    "hybrid",
+    "dd",
+    "dd-to-sparse",
+    "expl",
+    "abs",
+]
 
 # Models
 [[models]]

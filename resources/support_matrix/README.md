@@ -10,7 +10,8 @@ python resources/support_matrix/generate.py --output <dir> [--jobs N] [--timeout
 
 The script writes three files to the output directory:
 
-- `support_matrix.md`: overview with one table per model type (rows: property categories, columns: engines, cells: supported value types).
+- `support_matrix.md`: overview with one table per model type (rows: property categories, columns: engines, cells: supported value types),
+  once for all value types and once per group of value types (float/exact, parametric, interval/exact interval).
 - `support_matrix.csv`: all results in long form (model type, value type, property, engine, static, empirical, message).
 - `mismatches.csv`: all cases in which Storm's static check disagrees with the empirical result.
   These typically indicate imprecise `canHandle` implementations in Storm.

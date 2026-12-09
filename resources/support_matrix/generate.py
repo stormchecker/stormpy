@@ -36,6 +36,21 @@ VALUE_TYPES = {
     "interval": stormpy.Interval,
     "exact interval": stormpy.RationalInterval,
 }
+# Abbreviations of the value types in the overview
+VALUE_TYPE_ABBREVIATIONS = {
+    "float": "F",
+    "exact": "E",
+    "parametric": "P",
+    "interval": "I",
+    "exact interval": "EI",
+}
+# Groups of value types with separate overview tables
+VALUE_TYPE_GROUPS = {
+    "All value types": list(VALUE_TYPES),
+    "Float and exact": ["float", "exact"],
+    "Parametric": ["parametric"],
+    "Interval and exact interval": ["interval", "exact interval"],
+}
 # Engines which can be run via stormpy
 EMPIRICAL_ENGINES = {Engine.SPARSE, Engine.HYBRID, Engine.DD, Engine.DD_SPARSE}
 
@@ -288,18 +303,24 @@ def _is_unknown(task: Task, result: TaskResult) -> bool:
 def _cell(task_results: list[tuple[Task, TaskResult]]) -> str:
     """Summarize the outcomes of one engine over all value types of a model type."""
     supported = []
+    static_only = False
     for task, result in task_results:
         if result.empirical == Outcome.YES:
-            supported.append(task.value_type)
+            supported.append(VALUE_TYPE_ABBREVIATIONS[task.value_type])
         elif result.empirical == Outcome.UNKNOWN and result.static == Outcome.YES:
             # No empirical check possible -> rely on Storm's static check
-            supported.append(task.value_type + "*")
+            supported.append(VALUE_TYPE_ABBREVIATIONS[task.value_type] + "*")
+            static_only = True
     errors = any(result.empirical in (Outcome.ERROR, Outcome.TIMEOUT) for _, result in task_results)
     # Storm's static check disagrees with model checking in either direction
     mismatch = any(_is_mismatch(result) for _, result in task_results)
     unknown = all(_is_unknown(task, result) for task, result in task_results)
     if supported:
-        text = ", ".join(supported)
+        if len(supported) == len(task_results):
+            # All value types of the model type are supported
+            text = "✓*" if static_only else "✓"
+        else:
+            text = " ".join(supported)
     elif unknown:
         text = "?"
     elif any(result.empirical == Outcome.NO for _, result in task_results):
@@ -310,34 +331,91 @@ def _cell(task_results: list[tuple[Task, TaskResult]]) -> str:
     return text + (" †" if mismatch else "") + (" ⚠" if errors else "")
 
 
+def _tables(results: dict[Task, TaskResult]) -> list[str]:
+    """Create one overview table per model type, with the property categories as rows and the engines as columns."""
+    lines = []
+    model_types = list(dict.fromkeys(task.model_type for task in results))
+    categories = list(dict.fromkeys(task.category for task in results))
+    engines = list(dict.fromkeys(task.engine for task in results))
+    # Create table per model type
+    for model_type in model_types:
+        value_types = list(dict.fromkeys(task.value_type for task in results if task.model_type == model_type))
+        # List value types which were considered
+        tested = ", ".join(f"{value_type} (`{VALUE_TYPE_ABBREVIATIONS[value_type]}`)" for value_type in value_types)
+        lines += [f"### {model_type}", "", f"Considered value types: {tested}.", ""]
+        # Create row per property
+        rows = {}
+        for category in categories:
+            rows[category] = []
+            for engine in engines:
+                outcomes = [(t, o) for t, o in results.items() if t.model_type == model_type and t.category == category and t.engine == engine]
+                rows[category].append(_cell(outcomes))
+        columns = {engine: [row[index] for row in rows.values()] for index, engine in enumerate(engines)}
+        # Engines which support nothing are not shown as columns but listed in a note
+        unsupported = []
+        for engine, cells in columns.items():
+            if all(cell.startswith("–") and "⚠" not in cell for cell in cells):
+                unsupported.append(engine)
+        shown_engines = [engine for engine in engines if engine not in unsupported]
+        if not shown_engines:
+            # No table is displayed
+            table_cells = [cell for row in rows.values() for cell in row]
+            if all(cell.startswith("–*") for cell in table_cells):
+                note = "Not supported by any engine according to Storm's static check (not checked via stormpy)."
+            else:
+                assert all(cell.startswith("–") for cell in table_cells), "Expected only unsupported cells."
+                note = "Not supported by any engine."
+            if any("†" in cell for cell in table_cells):
+                note += " Storm's static check accepts some combinations (see mismatches.csv)."
+            lines += [note, ""]
+            continue
+        # Write table header
+        lines += ["| Property | " + " | ".join(shown_engines) + " |", "|---" * (len(shown_engines) + 1) + "|"]
+        # Write row per property
+        for index, category in enumerate(rows):
+            lines.append(f"| {category} | " + " | ".join(columns[engine][index] for engine in shown_engines) + " |")
+        lines.append("")
+        # Add note on unsupported engines
+        if unsupported:
+            names = []
+            for engine in unsupported:
+                static_only = all(cell.startswith("–*") for cell in columns[engine])
+                mismatch = any("†" in cell for cell in columns[engine])
+                names.append(engine + ("*" if static_only else "") + (" †" if mismatch else ""))
+            lines += [f"Engines without support for any property: {', '.join(names)}.", ""]
+    return lines
+
+
 def write_markdown(results: dict[Task, TaskResult], file: pathlib.Path, versions: dict[str, str]) -> None:
+    # Write introduction
     lines = [
         "# Storm support matrix",
         "",
         f"Generated on {versions['date']} with Storm {versions['storm']} and stormpy {versions['stormpy']}.",
         "",
-        "Each cell lists the value types for which the property is supported: "
-        "float, exact (rational numbers), parametric (rational functions), interval and exact interval (intervals with rational bounds).",
+        "The overview is given once for all value types and once per group of value types. "
+        "Each cell shows for which value types the property is supported: "
+        "`✓` for all value types of the table, otherwise the supported ones: "
+        "`F` float, `E` exact (rational numbers), `P` parametric (rational functions), `I` interval and `EI` exact interval (intervals with rational bounds).",
         "",
-        "- `*`: based on Storm's static check only, not checked via stormpy (e.g., engine or binding not available in stormpy).",
-        "- `†`: Storm's static check (canHandle) disagrees with model checking for at least one value type (see mismatches.csv).",
+        "Additional information:",
+        "- `*`: support is based on Storm's static check only, but not checked via stormpy (because e.g., engine or binding not available in stormpy).",
+        "- `†`: Storm's static check disagrees with model checking for at least one value type (see mismatches.csv).",
         "- `⚠`: an unexpected error or timeout occurred for at least one value type (see support_matrix.csv).",
         "- `–`: not supported according to model checking (`–*`: according to Storm's static check only).",
-        "- `?`: unknown, because the check was not possible (e.g., POMDPs).",
+        "- `?`: unknown, because the check was not possible (e.g., for POMDPs).",
+        "",
+        "Engines without support for any property are omitted from a table and listed below it. "
+        "Model types without support for any engine are listed without a table.",
         "",
     ]
-    model_types = list(dict.fromkeys(task.model_type for task in results))
-    categories = list(dict.fromkeys(task.category for task in results))
-    engines = list(dict.fromkeys(task.engine for task in results))
-    for model_type in model_types:
-        lines += [f"## {model_type}", "", "| Property | " + " | ".join(engines) + " |", "|---" * (len(engines) + 1) + "|"]
-        for category in categories:
-            cells = []
-            for engine in engines:
-                outcomes = [(t, o) for t, o in results.items() if t.model_type == model_type and t.category == category and t.engine == engine]
-                cells.append(_cell(outcomes))
-            lines.append(f"| {category} | " + " | ".join(cells) + " |")
-        lines.append("")
+
+    # Write for each group of value types
+    for group, value_types in VALUE_TYPE_GROUPS.items():
+        group_results = {task: result for task, result in results.items() if task.value_type in value_types}
+        if group_results:
+            lines += [f"## {group}", ""]
+            lines += _tables(group_results)
     file.write_text("\n".join(lines))
 
 

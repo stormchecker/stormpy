@@ -6,8 +6,9 @@ engines = [
     "hybrid",
     "dd",
     "dd-to-sparse",
-    "expl",
-    "abs",
+    # Deactivated: not available in stormpy, so they could only be checked statically
+    # "expl",
+    # "abs",
 ]
 
 # Models
@@ -59,21 +60,23 @@ constants = "p=1/2"
 opt = "max"
 prefix = ""
 
-[[models]]
-type = "POMDP"
-file = "models/pomdp.nm"
-value_types = ["float", "exact", "parametric"]
-constants = "p=1/2"
-opt = "max"
-prefix = ""
+# Deactivated: POMDPs are analyzed via stormpy.pomdp
+# [[models]]
+# type = "POMDP"
+# file = "models/pomdp.nm"
+# value_types = ["float", "exact", "parametric"]
+# constants = "p=1/2"
+# opt = "max"
+# prefix = ""
 
-[[models]]
-type = "SMG"
-file = "models/smg.nm"
-value_types = ["float", "exact", "parametric"]
-constants = "p=1/2"
-opt = "max"
-prefix = "<<p1>> "
+# Deactivated: SMGs only support few properties
+# [[models]]
+# type = "SMG"
+# file = "models/smg.nm"
+# value_types = ["float", "exact", "parametric"]
+# constants = "p=1/2"
+# opt = "max"
+# prefix = "<<p1>> "
 
 # Properties
 # The following placeholders are used in the formulas:

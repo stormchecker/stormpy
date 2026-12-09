@@ -69,6 +69,11 @@ PYBIND11_MODULE(_core, m) {
     define_transformer_add_uncertainty_typed<double>(m);
     define_transformer_add_uncertainty_typed<storm::RationalNumber>(m);
     define_utility(m);
+    define_utility_engine_typed<double>(m);
+    define_utility_engine_typed<storm::RationalNumber>(m);
+    define_utility_engine_typed<storm::RationalFunction>(m);
+    define_utility_engine_typed<storm::Interval>(m);
+    define_utility_engine_typed<storm::RationalInterval>(m);
     define_utility_graph_typed<double>(m);
     define_utility_graph_typed<storm::RationalNumber>(m);
     define_utility_graph_typed<storm::RationalFunction>(m);

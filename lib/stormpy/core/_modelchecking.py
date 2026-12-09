@@ -2,31 +2,19 @@
 
 from __future__ import annotations
 
-from enum import Enum
-
 from stormpy import developer, environments
 from stormpy.core._common import _formula, _value_type_of_model
 from stormpy import Interval, Rational, RationalInterval
 from stormpy.developer import (
     CheckResult,
     CheckTask,
+    Engine,
     Environment,
     ModelCheckerHint,
     Property,
     UncertaintyResolutionMode,
 )
 from stormpy.exceptions import StormError
-
-
-class Engine(Enum):
-    """Engine used for building models and model checking."""
-
-    SPARSE = "sparse"
-    """Explicit (sparse) engine. Requires a sparse model."""
-    DD = "dd"
-    """Symbolic engine based on decision diagrams. Requires a symbolic model."""
-    HYBRID = "hybrid"
-    """Hybrid engine combining decision diagrams and explicit numerical computations. Requires a symbolic model."""
 
 
 def model_checking(
@@ -56,19 +44,22 @@ def model_checking(
     :param engine: (optional) Engine to use. Defaults to the sparse engine for sparse models and the DD engine for symbolic models.
     :param environment: (optional) Environment configuring the solvers. Defaults to :func:`stormpy.environments.default`.
     :return: The model checking result, e.g. an :class:`stormpy.results.ExplicitQuantitativeCheckResult`. Use ``result[state]`` to get the value for a state together with its sound bounds as a :class:`stormpy.results.BoundedValue`, or ``result.get_value(state)`` to get the value only.
+    :raises StormError: If the property is not supported by the engine for this model.
     """
     formula = _formula(property)
     environment = environment if environment is not None else environments.default(model)
     if engine is None:
         engine = Engine.SPARSE if model.is_sparse_model else Engine.DD
+    if engine not in (Engine.SPARSE, Engine.DD, Engine.HYBRID):
+        raise StormError(f"The {engine} engine is not supported for model checking. Use Engine.SPARSE, Engine.DD or Engine.HYBRID.")
     if engine == Engine.SPARSE:
         if not model.is_sparse_model:
             raise StormError("The sparse engine requires a sparse model.")
     else:
         if not model.is_symbolic_model:
-            raise StormError(f"The {engine.value} engine requires a symbolic model.")
+            raise StormError(f"The {engine} engine requires a symbolic model.")
         if extract_scheduler or hint is not None:
-            raise StormError(f"The {engine.value} engine does not support extracting schedulers or hints.")
+            raise StormError(f"The {engine} engine does not support extracting schedulers or hints.")
 
     value_type = _value_type_of_model(model)
     is_interval = value_type in (Interval, RationalInterval)
@@ -78,9 +69,13 @@ def model_checking(
         raise StormError("Model checking of partially observable models is handled via stormpy.pomdp, unless force_fully_observable is set.")
 
     if formula.is_multi_objective_formula:
-        if engine != Engine.SPARSE or model.supports_parameters or is_interval:
-            raise StormError("Multi-objective model checking is only supported for non-parametric sparse models.")
-        return developer.perform_multi_objective_model_checking(environment, model, formula, produce_scheduler=extract_scheduler)
+        if engine not in (Engine.SPARSE, Engine.HYBRID) or model.supports_parameters or is_interval:
+            raise StormError("Multi-objective model checking is only supported for non-parametric models with the sparse or hybrid engine.")
+        if engine == Engine.SPARSE:
+            return developer.perform_multi_objective_model_checking(environment, model, formula, produce_scheduler=extract_scheduler)
+        # The hybrid engine checks multi-objective formulas via the standard model checker, which only considers the initial state
+        if not only_initial_states:
+            raise StormError("Multi-objective model checking with the hybrid engine requires only_initial_states=True.")
 
     if is_interval:
         # Interval models are checked with tasks over the underlying number type
@@ -93,7 +88,12 @@ def model_checking(
         task.set_uncertainty_resolution_mode(uncertainty_resolution_mode)
 
     if engine == Engine.SPARSE:
-        return developer.verify_with_sparse_engine(environment, model, task)
-    if engine == Engine.DD:
-        return developer.verify_with_dd_engine(environment, model, task)
-    return developer.verify_with_hybrid_engine(environment, model, task)
+        result = developer.verify_with_sparse_engine(environment, model, task)
+    elif engine == Engine.DD:
+        result = developer.verify_with_dd_engine(environment, model, task)
+    else:
+        assert engine == Engine.HYBRID, f"Unexpected engine {engine}."
+        result = developer.verify_with_hybrid_engine(environment, model, task)
+    if result is None:
+        raise StormError(f"The {engine} engine does not support the property {formula} on this model.")
+    return result

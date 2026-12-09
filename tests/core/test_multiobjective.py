@@ -1,8 +1,10 @@
 import math
+import pytest
 
 import stormpy
-from helpers.helper import get_example_path
+from stormpy.exceptions import StormError
 
+from helpers.helper import get_example_path
 from configurations import plotting, numpy_avail
 
 
@@ -33,6 +35,26 @@ class TestMultiObjectiveModelChecking:
         result = stormpy.model_checking(model, prop)
         expected_vertices = [[124 / 125, 248 / 2125], [97 / 100, 5456 / 425], [91 / 100, 248 / 17]]
         assert_pareto_approximation(result, expected_vertices, 1e-4)
+
+    def test_hybrid_engine(self):
+        program = stormpy.parse_prism_program(get_example_path("mdp", "maze_2_multigoal.nm"))
+        prop = stormpy.parse_property('multi(Rmin=? [F "goalalt1"], Pmax=? [F "goalalt2"])', program)
+        sparse_result = stormpy.model_checking(stormpy.build_model(program, prop), prop)
+        model = stormpy.build_model(program, prop, engine=stormpy.Engine.HYBRID)
+        # Needs only_initial_states
+        with pytest.raises(StormError, match="requires only_initial_states=True"):
+            stormpy.model_checking(model, prop, engine=stormpy.Engine.HYBRID)
+        result = stormpy.model_checking(model, prop, engine=stormpy.Engine.HYBRID, only_initial_states=True)
+        assert type(result) is stormpy.results.SymbolicParetoCurveCheckResult[stormpy.models.DdType.Sylvan, float]
+        # The hybrid engine checks the translated sparse model, so the result coincides with the sparse engine
+        vertices = sorted(result.get_under_approximation().vertices)
+        expected_vertices = sorted(sparse_result.get_under_approximation().vertices)
+        assert len(vertices) == len(expected_vertices)
+        for vertex, expected_vertex in zip(vertices, expected_vertices):
+            assert all(math.isclose(value, expected, rel_tol=1e-6) for value, expected in zip(vertex, expected_vertex))
+        # The dd engine does not support multi-objective model checking
+        with pytest.raises(StormError, match="sparse or hybrid engine"):
+            stormpy.model_checking(model, prop, engine=stormpy.Engine.DD, only_initial_states=True)
 
     @plotting
     @numpy_avail

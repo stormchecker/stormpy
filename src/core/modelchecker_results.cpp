@@ -6,6 +6,7 @@
 #include <storm/modelchecker/results/ExplicitQuantitativeCheckResult.h>
 #include <storm/modelchecker/results/FilterType.h>
 #include <storm/modelchecker/results/HybridQuantitativeCheckResult.h>
+#include <storm/modelchecker/results/SymbolicParetoCurveCheckResult.h>
 #include <storm/modelchecker/results/SymbolicQualitativeCheckResult.h>
 #include <storm/modelchecker/results/SymbolicQuantitativeCheckResult.h>
 #include <storm/models/symbolic/StandardRewardModel.h>
@@ -216,6 +217,9 @@ void define_modelchecker_results_typed(py::module& m) {
 
         stormpy::bindings::bindTemplateClass<storm::modelchecker::ExplicitParetoCurveCheckResult<ValueType>>(
             m, "ExplicitParetoCurveCheckResult", index, "Result of explicit multi-objective model checking", paretoCurveCheckResult);
+        stormpy::bindings::bindTemplateClass<storm::modelchecker::SymbolicParetoCurveCheckResult<Sylvan, ValueType>>(
+            m, "SymbolicParetoCurveCheckResult", stormpy::bindings::typeIndex<Sylvan, ValueType>(), "Result of symbolic multi-objective model checking",
+            paretoCurveCheckResult);
     }
 }
 

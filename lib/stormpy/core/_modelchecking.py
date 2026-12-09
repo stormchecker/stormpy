@@ -69,9 +69,13 @@ def model_checking(
         raise StormError("Model checking of partially observable models is handled via stormpy.pomdp, unless force_fully_observable is set.")
 
     if formula.is_multi_objective_formula:
-        if engine != Engine.SPARSE or model.supports_parameters or is_interval:
-            raise StormError("Multi-objective model checking is only supported for non-parametric sparse models.")
-        return developer.perform_multi_objective_model_checking(environment, model, formula, produce_scheduler=extract_scheduler)
+        if engine not in (Engine.SPARSE, Engine.HYBRID) or model.supports_parameters or is_interval:
+            raise StormError("Multi-objective model checking is only supported for non-parametric models with the sparse or hybrid engine.")
+        if engine == Engine.SPARSE:
+            return developer.perform_multi_objective_model_checking(environment, model, formula, produce_scheduler=extract_scheduler)
+        # The hybrid engine checks multi-objective formulas via the standard model checker, which only considers the initial state
+        if not only_initial_states:
+            raise StormError("Multi-objective model checking with the hybrid engine requires only_initial_states=True.")
 
     if is_interval:
         # Interval models are checked with tasks over the underlying number type

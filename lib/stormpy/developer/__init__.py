@@ -67,6 +67,9 @@ HybridQuantitativeCheckResult = _TemplateClass(
 )
 ParetoCurveCheckResult = _TemplateClass("stormpy.developer.ParetoCurveCheckResult", _core, parameters=("ValueType",))
 ExplicitParetoCurveCheckResult = _TemplateClass("stormpy.developer.ExplicitParetoCurveCheckResult", _core, parameters=("ValueType",))
+SymbolicParetoCurveCheckResult = _TemplateClass(
+    "stormpy.developer.SymbolicParetoCurveCheckResult", _core, parameters=(_TemplateParameter("DdType", kind="value"), "ValueType")
+)
 
 DiscreteTimeSparseModelSimulator = _TemplateClass(
     "stormpy.developer.DiscreteTimeSparseModelSimulator", _core, parameters=("ValueType",), deduce=_deduce_from_model

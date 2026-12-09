@@ -66,6 +66,16 @@ def test_can_handle_interval(value_type):
     assert not can_handle[float](Engine.SPARSE, properties, program)
 
 
+def test_can_handle_prism_ma():
+    program = stormpy.parse_prism_program(get_example_path("ma", "stream2.ma"))
+    properties = stormpy.parse_properties('Tmin=? [F "done"]', program)
+    assert can_handle(Engine.SPARSE, properties, program)
+    # The symbolic builder only supports Markov automata given in Jani
+    assert not can_handle(Engine.HYBRID, properties, program)
+    jani_model, jani_properties = program.to_jani(properties)
+    assert can_handle(Engine.HYBRID, jani_properties if jani_properties else properties, jani_model)
+
+
 @pytest.mark.parametrize("engine", [Engine.DD_SPARSE, Engine.EXPLORATION, Engine.ABSTRACTION_REFINEMENT, Engine.AUTOMATIC])
 def test_unsupported_engines_are_rejected(engine):
     program = stormpy.parse_prism_program(get_example_path("dtmc", "die.pm"))

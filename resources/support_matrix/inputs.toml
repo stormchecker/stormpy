@@ -53,10 +53,26 @@ opt = ""
 prefix = ""
 
 [[models]]
+type = "CTMC"
+file = "models/ictmc.sm"
+value_types = ["interval", "exact interval"]
+uncertainty_resolution_mode = "MAXIMIZE"
+opt = ""
+prefix = ""
+
+[[models]]
 type = "MA"
 file = "models/ma.ma"
 value_types = ["float", "exact", "parametric"]
 constants = "p=1/2"
+opt = "max"
+prefix = ""
+
+[[models]]
+type = "MA"
+file = "models/ima.ma"
+value_types = ["interval", "exact interval"]
+uncertainty_resolution_mode = "ROBUST"
 opt = "max"
 prefix = ""
 

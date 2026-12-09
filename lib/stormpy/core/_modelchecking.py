@@ -44,6 +44,7 @@ def model_checking(
     :param engine: (optional) Engine to use. Defaults to the sparse engine for sparse models and the DD engine for symbolic models.
     :param environment: (optional) Environment configuring the solvers. Defaults to :func:`stormpy.environments.default`.
     :return: The model checking result, e.g. an :class:`stormpy.results.ExplicitQuantitativeCheckResult`. Use ``result[state]`` to get the value for a state together with its sound bounds as a :class:`stormpy.results.BoundedValue`, or ``result.get_value(state)`` to get the value only.
+    :raises StormError: If the property is not supported by the engine for this model.
     """
     formula = _formula(property)
     environment = environment if environment is not None else environments.default(model)
@@ -83,7 +84,12 @@ def model_checking(
         task.set_uncertainty_resolution_mode(uncertainty_resolution_mode)
 
     if engine == Engine.SPARSE:
-        return developer.verify_with_sparse_engine(environment, model, task)
-    if engine == Engine.DD:
-        return developer.verify_with_dd_engine(environment, model, task)
-    return developer.verify_with_hybrid_engine(environment, model, task)
+        result = developer.verify_with_sparse_engine(environment, model, task)
+    elif engine == Engine.DD:
+        result = developer.verify_with_dd_engine(environment, model, task)
+    else:
+        assert engine == Engine.HYBRID, f"Unexpected engine {engine}."
+        result = developer.verify_with_hybrid_engine(environment, model, task)
+    if result is None:
+        raise StormError(f"The {engine} engine does not support the property {formula} on this model.")
+    return result

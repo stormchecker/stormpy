@@ -15,7 +15,7 @@ The script writes three files to the output directory:
 - `mismatches.csv`: all cases in which Storm's static check disagrees with the empirical result.
   These typically indicate imprecise `canHandle` implementations in Storm.
 
-Storm should be built with all optional libraries (e.g., Spot for LTL); otherwise, the corresponding checks are reported as not available.
+Storm should be built with all optional libraries (e.g., Spot for LTL); otherwise, the corresponding checks are reported as unknown.
 
 ## How it works
 
@@ -34,9 +34,14 @@ The outcomes are:
 |---|---|
 | `yes` | A result was computed. |
 | `no` | Storm reports that the combination is not supported (e.g., `NotSupportedException`, `NotImplementedException`, or no result). |
-| `n/a` | The check is not possible in this setup (engine or binding not available in stormpy, optional library missing, POMDPs). |
+| `unknown` | The check is not possible in this setup (engine or binding not available in stormpy, optional library missing, POMDPs). Shown as `?` in the overview. |
 | `error` | Unexpected exception or crash. These are bugs and should be investigated. |
 | `timeout` | The check exceeded the timeout. |
+
+In the overview (`support_matrix.md`), a combination which could not be checked via stormpy is shown as unsupported (`–*`) if Storm's static check rejects it (because the static check over-approximates the supported combinations). POMDPs are an exception, because they are handled in storm-pomdp.
+Cells marked with `†` contain a value type for which Storm's static check disagrees with model checking (see `mismatches.csv`).
+This is mostly the case if the static check accepts an actually unsupported combination.
+The reverse (the static check rejects a supported combination) should not happen, because the static check should over-approximate the supported combinations.
 
 ## Extending
 

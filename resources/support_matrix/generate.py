@@ -47,7 +47,7 @@ class Outcome(enum.StrEnum):
 
     YES = "yes"
     NO = "no"
-    NOT_AVAILABLE = "n/a"
+    UNKNOWN = "unknown"
     ERROR = "error"
     TIMEOUT = "timeout"
 
@@ -62,8 +62,13 @@ _UNSUPPORTED_MARKERS = (
     "is not able to check",
     "Cannot translate model of this type",
 )
+# Messages of stormpy model checking errors indicating that a combination is not supported by Storm
+_STORMPY_UNSUPPORTED_MARKERS = (
+    "does not support the property",
+    "Lexicographic multi-objective model checking is only supported",
+)
 # Messages indicating that the check is not possible in this setup, e.g., missing stormpy bindings or optional libraries
-_NOT_AVAILABLE_MARKERS = (
+_UNKNOWN_MARKERS = (
     "MissingLibraryException",
     "incompatible function arguments",
     "has no instantiation",
@@ -115,31 +120,31 @@ def load_tasks(inputs_file: pathlib.Path) -> list[Task]:
 
 
 def _classify(exception: BaseException) -> tuple[Outcome, str]:
-    """Classify an exception as NO, NOT_AVAILABLE or ERROR and return the outcome with a short message."""
+    """Classify an exception as NO, UNKNOWN or ERROR and return the outcome with a short message."""
     if isinstance(exception, StormError):
+        if any(marker in exception.message for marker in _STORMPY_UNSUPPORTED_MARKERS):
+            # Raised by stormpy for combinations which Storm does not support
+            return Outcome.NO, exception.message
         # Raised by stormpy for combinations which stormpy does not support (but Storm might)
-        return Outcome.NOT_AVAILABLE, exception.message
+        return Outcome.UNKNOWN, exception.message
     text = str(exception).strip()
     message = f"{type(exception).__name__}: {text.splitlines()[0] if text else ''}"
     if any(marker in text for marker in _UNSUPPORTED_MARKERS):
         return Outcome.NO, message
-    if any(marker in text for marker in _NOT_AVAILABLE_MARKERS):
-        return Outcome.NOT_AVAILABLE, message
+    if any(marker in text for marker in _UNKNOWN_MARKERS):
+        return Outcome.UNKNOWN, message
     return Outcome.ERROR, message
 
 
 def _check_static(task: Task, program, properties) -> Outcome:
     """Perform static check via canHandle"""
-    if task.value_type in ("interval", "exact interval"):
-        # Storm's static check does not consider interval models
-        return Outcome.NOT_AVAILABLE
     engine = stormpy.developer.engine_from_string(task.engine)
     supported = stormpy.developer.can_handle[VALUE_TYPES[task.value_type]](engine, properties, program)
     return Outcome.YES if supported else Outcome.NO
 
 
-def _check_empirical(task: Task, program, properties) -> bool:
-    """Build the model and check the property. Return whether a result was computed."""
+def _check_empirical(task: Task, program, properties) -> None:
+    """Build the model and check the property. Raises an exception if this is not possible."""
     engine = stormpy.developer.engine_from_string(task.engine)
     value_type = VALUE_TYPES[task.value_type]
     prop = properties[0]
@@ -152,9 +157,7 @@ def _check_empirical(task: Task, program, properties) -> bool:
     kwargs = {}
     if task.uncertainty_resolution_mode is not None:
         kwargs["uncertainty_resolution_mode"] = stormpy.developer.UncertaintyResolutionMode[task.uncertainty_resolution_mode]
-    result = stormpy.model_checking(model, prop, engine=engine, only_initial_states=True, **kwargs)
-    # Storm returns no result if the model checker cannot handle the property
-    return result is not None
+    stormpy.model_checking(model, prop, engine=engine, only_initial_states=True, **kwargs)
 
 
 def run_task(task: Task) -> TaskResult:
@@ -190,13 +193,13 @@ def run_task(task: Task) -> TaskResult:
 
     engine = stormpy.developer.engine_from_string(task.engine)
     if engine not in EMPIRICAL_ENGINES:
-        return TaskResult(static, Outcome.NOT_AVAILABLE, "Engine is not available in stormpy")
+        return TaskResult(static, Outcome.UNKNOWN, "Engine is not available in stormpy")
     if task.model_type == "POMDP":
-        return TaskResult(static, Outcome.NOT_AVAILABLE, "POMDPs are analyzed via stormpy.pomdp, which is not covered yet")
+        return TaskResult(static, Outcome.UNKNOWN, "POMDPs are analyzed via stormpy.pomdp, which is not covered yet")
+    # Catch any StormError which model_checking might throw for unsupported properties
     try:
-        if _check_empirical(task, program, properties):
-            return TaskResult(static, Outcome.YES)
-        return TaskResult(static, Outcome.NO, "The model checker cannot handle the property (no result)")
+        _check_empirical(task, program, properties)
+        return TaskResult(static, Outcome.YES)
     except Exception as e:
         empirical, message = _classify(e)
         return TaskResult(static, empirical, message)
@@ -262,27 +265,50 @@ def write_csv(results: dict[Task, TaskResult], file: pathlib.Path) -> None:
             writer.writerow([task.model_type, task.value_type, task.category, task.formula, task.engine, result.static, result.empirical, result.message])
 
 
+def _is_mismatch(result: TaskResult) -> bool:
+    """
+    Whether Storm's static check disagrees with model checking.
+    This covers both directions: the static check accepts an unsupported combination (over-approximation)
+    or rejects a supported combination (which should not happen).
+    """
+    return result.static in (Outcome.YES, Outcome.NO) and result.empirical in (Outcome.YES, Outcome.NO) and result.static != result.empirical
+
+
+def _is_unknown(task: Task, result: TaskResult) -> bool:
+    """
+    Whether the support is unknown: the engine is available in stormpy, but the check was not possible.
+    If Storm's static check rejects the combination, it is considered unsupported, because the static check only over-approximates.
+    POMDPs are an exception: Storm's static check rejects them because they are handled in storm-pomdp.
+    """
+    if result.empirical == Outcome.UNKNOWN and stormpy.developer.engine_from_string(task.engine) in EMPIRICAL_ENGINES:
+        if result.static != Outcome.NO or task.model_type == "POMDP":
+            return True
+    return False
+
+
 def _cell(task_results: list[tuple[Task, TaskResult]]) -> str:
     """Summarize the outcomes of one engine over all value types of a model type."""
     supported = []
     for task, result in task_results:
         if result.empirical == Outcome.YES:
             supported.append(task.value_type)
-        elif result.empirical == Outcome.NOT_AVAILABLE and result.static == Outcome.YES:
+        elif result.empirical == Outcome.UNKNOWN and result.static == Outcome.YES:
             # No empirical check possible -> rely on Storm's static check
             supported.append(task.value_type + "*")
     errors = any(result.empirical in (Outcome.ERROR, Outcome.TIMEOUT) for _, result in task_results)
-    unchecked = all(
-        result.empirical == Outcome.NOT_AVAILABLE and stormpy.developer.engine_from_string(task.engine) in EMPIRICAL_ENGINES for task, result in task_results
-    )
+    # Storm's static check disagrees with model checking in either direction
+    mismatch = any(_is_mismatch(result) for _, result in task_results)
+    unknown = all(_is_unknown(task, result) for task, result in task_results)
     if supported:
         text = ", ".join(supported)
-    elif unchecked:
-        # The engine is available in stormpy, but the check was not possible (e.g., POMDPs)
-        text = str(Outcome.NOT_AVAILABLE)
-    else:
+    elif unknown:
+        text = "?"
+    elif any(result.empirical == Outcome.NO for _, result in task_results):
         text = "–"
-    return text + (" ⚠" if errors else "")
+    else:
+        # No value type was model checked -> rely on Storm's static check
+        text = "–*"
+    return text + (" †" if mismatch else "") + (" ⚠" if errors else "")
 
 
 def write_markdown(results: dict[Task, TaskResult], file: pathlib.Path, versions: dict[str, str]) -> None:
@@ -294,11 +320,12 @@ def write_markdown(results: dict[Task, TaskResult], file: pathlib.Path, versions
         "Each cell lists the value types for which the property is supported: "
         "float, exact (rational numbers), parametric (rational functions), interval and exact interval (intervals with rational bounds).",
         "",
-        "- `*`: not checked via stormpy (engine not available, missing binding or optional library); based on Storm's static check only.",
+        "- `*`: based on Storm's static check only, not checked via stormpy (e.g., engine or binding not available in stormpy).",
         "  The static check of the abs engine is a crude over-approximation.",
+        "- `†`: Storm's static check (canHandle) disagrees with model checking for at least one value type (see mismatches.csv).",
         "- `⚠`: an unexpected error or timeout occurred for at least one value type (see support_matrix.csv).",
-        "- `–`: not supported.",
-        "- `n/a`: not checked yet.",
+        "- `–`: not supported according to model checking (`–*`: according to Storm's static check only).",
+        "- `?`: unknown, because the check was not possible (e.g., POMDPs).",
         "",
     ]
     model_types = list(dict.fromkeys(task.model_type for task in results))
@@ -315,19 +342,21 @@ def write_markdown(results: dict[Task, TaskResult], file: pathlib.Path, versions
     file.write_text("\n".join(lines))
 
 
-def write_mismatches(results: dict[Task, TaskResult], file: pathlib.Path) -> int:
-    """Write all cases in which Storm's static check disagrees with the empirical result."""
-    mismatches = [
-        (task, result)
-        for task, result in results.items()
-        if result.static in (Outcome.YES, Outcome.NO) and result.empirical in (Outcome.YES, Outcome.NO) and result.static != result.empirical
-    ]
+def write_mismatches(results: dict[Task, TaskResult], file: pathlib.Path) -> tuple[int, int]:
+    """
+    Write all cases in which Storm's static check disagrees with the empirical result.
+
+    :return: The number of over-approximations (static check accepts, but not supported)
+        and under-approximations (static check rejects, but supported).
+    """
+    mismatches = [(task, result) for task, result in results.items() if _is_mismatch(result)]
     with open(file, "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["model_type", "value_type", "formula", "engine", "static", "empirical", "message"])
         for task, result in mismatches:
             writer.writerow([task.model_type, task.value_type, task.formula, task.engine, result.static, result.empirical, result.message])
-    return len(mismatches)
+    nr_over = sum(result.static == Outcome.YES for _, result in mismatches)
+    return nr_over, len(mismatches) - nr_over
 
 
 def main() -> None:
@@ -352,9 +381,13 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=True)
     write_csv(results, args.output / "support_matrix.csv")
     write_markdown(results, args.output / "support_matrix.md", versions)
-    nr_mismatches = write_mismatches(results, args.output / "mismatches.csv")
+    nr_over, nr_under = write_mismatches(results, args.output / "mismatches.csv")
     nr_errors = sum(result.empirical in (Outcome.ERROR, Outcome.TIMEOUT) for result in results.values())
-    print(f"{len(results)} checks, {nr_errors} errors/timeouts, {nr_mismatches} mismatches between static and empirical check.")
+    print(f"{len(results)} checks, {nr_errors} errors/timeouts.")
+    print(
+        f"Mismatches between static and empirical check: {nr_over} where the static check accepts unsupported combinations, "
+        f"{nr_under} where the static check rejects supported combinations."
+    )
     print(f"Results written to {args.output}")
 
 

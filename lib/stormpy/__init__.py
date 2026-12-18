@@ -39,7 +39,8 @@ ExplicitModelCheckerHint = developer.ExplicitModelCheckerHint.publish_as("stormp
 from .io import instantiate_constants, parse_jani_model, parse_jani_model_from_string, parse_prism_program
 from .logic import parse_properties, parse_property
 from .core._building import BuilderOptions, build_model, build_model_from_drn, build_model_from_explicit, build_model_from_umb, build_symbolic_model
-from .core._modelchecking import Engine, model_checking
+from .core._modelchecking import model_checking
+from .developer import Engine
 
 __all__ = [
     # Numeric types (canonical namespace: stormpy.numbers)

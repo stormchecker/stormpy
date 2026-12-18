@@ -155,6 +155,8 @@ void define_prism(py::module& m) {
         .value("CTMDP", storm::prism::Program::ModelType::CTMDP)
         .value("MA", storm::prism::Program::ModelType::MA)
         .value("POMDP", storm::prism::Program::ModelType::POMDP)
+        .value("PTA", storm::prism::Program::ModelType::PTA)
+        .value("SMG", storm::prism::Program::ModelType::SMG)
         .value("UNDEFINED", storm::prism::Program::ModelType::UNDEFINED)
         .finalize();
 

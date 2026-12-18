@@ -92,6 +92,11 @@ class TestParsePrismProgram:
         assert description.is_prism_program()
         assert not description.is_jani_model()
 
+    def test_parse_prism_program_model_types(self):
+        assert stormpy.parse_prism_program(get_example_path("ma", "simple.ma")).model_type == stormpy.io.PrismModelType.MA
+        assert stormpy.parse_prism_program(get_example_path("pomdp", "maze_2.prism")).model_type == stormpy.io.PrismModelType.POMDP
+        assert stormpy.parse_prism_program(get_example_path("smg", "example_smg.nm")).model_type == stormpy.io.PrismModelType.SMG
+
     def test_parse_parametric_prism_program(self):
         program = stormpy.parse_prism_program(get_example_path("pdtmc", "brp16_2.pm"))
         assert program.nr_modules == 5

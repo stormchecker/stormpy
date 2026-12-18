@@ -146,7 +146,11 @@ void define_formulae(py::module& m) {
 
     py::classh<storm::logic::MultiObjectiveFormula>(m, "MultiObjectiveFormula", "Multi objective formula", formula)
         .def_property_readonly("subformulas", &storm::logic::MultiObjectiveFormula::getSubformulas, "Get vector of subformulas")
-        .def_property_readonly("nr_subformulas", &storm::logic::MultiObjectiveFormula::getNumberOfSubformulas, "Get number of subformulas");
+        .def_property_readonly("nr_subformulas", &storm::logic::MultiObjectiveFormula::getNumberOfSubformulas, "Get number of subformulas")
+        .def_property_readonly("is_tradeoff", &storm::logic::MultiObjectiveFormula::isTradeoff,
+                               "Whether the objectives are traded off against each other (multi)")
+        .def_property_readonly("is_lexicographic", &storm::logic::MultiObjectiveFormula::isLexicographic,
+                               "Whether the objectives are ordered lexicographically (multilex)");
 
     py::classh<storm::logic::GameFormula>(m, "GameFormula", "Game formula", unaryStateFormula)
         .def_property_readonly("is_game_formula", &storm::logic::GameFormula::isGameFormula, "is it a game formula");

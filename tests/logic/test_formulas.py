@@ -105,6 +105,14 @@ class TestFormulas:
         assert type(formula) == stormpy.logic.ProbabilityOperatorFormula
         assert str(formula) == 'Pmax=? [F "goal"]'
 
+    def test_multi_objective_formula_type(self):
+        tradeoff = stormpy.parse_property('multi(Pmax=? [F "a"], Pmax=? [F "b"])').get_raw_formula()
+        assert type(tradeoff) == stormpy.logic.MultiObjectiveFormula
+        assert tradeoff.is_tradeoff and not tradeoff.is_lexicographic
+        lexicographic = stormpy.parse_property('multilex(Pmax=? [F "a"], Pmax=? [F "b"])').get_raw_formula()
+        assert type(lexicographic) == stormpy.logic.MultiObjectiveFormula
+        assert lexicographic.is_lexicographic and not lexicographic.is_tradeoff
+
     def test_discounted_total_reward_formula(self):
         formula_str = 'R{"reward"}max=? [Cdiscount=0.9]'
         prop = stormpy.parse_property(formula_str)

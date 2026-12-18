@@ -1,0 +1,183 @@
+# Input for the Storm support matrix: Engines, models and properties
+
+# Engines given by Storm's names
+engines = [
+    "sparse",
+    "hybrid",
+    "dd",
+    "dd-to-sparse",
+    # Deactivated: not available in stormpy, so they could only be checked statically
+    # "expl",
+    # "abs",
+]
+
+# Models
+[[models]]
+type = "DTMC"
+file = "models/dtmc.pm"
+value_types = ["float", "exact", "parametric"]
+constants = "p=1/2"
+opt = ""
+prefix = ""
+
+[[models]]
+type = "DTMC"
+file = "models/idtmc.pm"
+value_types = ["interval", "exact interval"]
+uncertainty_resolution_mode = "MAXIMIZE"
+opt = ""
+prefix = ""
+
+[[models]]
+type = "MDP"
+file = "models/mdp.nm"
+value_types = ["float", "exact", "parametric"]
+constants = "p=1/2"
+opt = "max"
+prefix = ""
+
+[[models]]
+type = "MDP"
+file = "models/imdp.nm"
+value_types = ["interval", "exact interval"]
+uncertainty_resolution_mode = "ROBUST"
+opt = "max"
+prefix = ""
+
+[[models]]
+type = "CTMC"
+file = "models/ctmc.sm"
+value_types = ["float", "exact", "parametric"]
+constants = "p=1/2"
+opt = ""
+prefix = ""
+
+[[models]]
+type = "CTMC"
+file = "models/ictmc.sm"
+value_types = ["interval", "exact interval"]
+uncertainty_resolution_mode = "MAXIMIZE"
+opt = ""
+prefix = ""
+
+[[models]]
+type = "MA"
+file = "models/ma.ma"
+value_types = ["float", "exact", "parametric"]
+constants = "p=1/2"
+opt = "max"
+prefix = ""
+
+[[models]]
+type = "MA"
+file = "models/ima.ma"
+value_types = ["interval", "exact interval"]
+uncertainty_resolution_mode = "ROBUST"
+opt = "max"
+prefix = ""
+
+# Deactivated: POMDPs are analyzed via stormpy.pomdp
+# [[models]]
+# type = "POMDP"
+# file = "models/pomdp.nm"
+# value_types = ["float", "exact", "parametric"]
+# constants = "p=1/2"
+# opt = "max"
+# prefix = ""
+
+# Deactivated: SMGs only support few properties
+# [[models]]
+# type = "SMG"
+# file = "models/smg.nm"
+# value_types = ["float", "exact", "parametric"]
+# constants = "p=1/2"
+# opt = "max"
+# prefix = "<<p1>> "
+
+# Properties
+# The following placeholders are used in the formulas:
+# - {prefix} formula prefix, e.g. the player coalition "<<p1>>" for games
+# - {opt}    optimization direction, e.g. "max" for nondeterministic models and "" otherwise
+[[properties]]
+category = "Reachability probability"
+formula = '{prefix}P{opt}=? [F "goal"]'
+
+[[properties]]
+category = "Probability threshold"
+formula = '{prefix}P{opt}>=1/2 [F "goal"]'
+
+[[properties]]
+category = "Until"
+formula = '{prefix}P{opt}=? [!"bad" U "goal"]'
+
+[[properties]]
+category = "Next"
+formula = '{prefix}P{opt}=? [X "goal"]'
+
+[[properties]]
+category = "Globally"
+formula = '{prefix}P{opt}=? [G !"bad"]'
+
+[[properties]]
+category = "Step-/time-bounded reachability"
+formula = '{prefix}P{opt}=? [F<=5 "goal"]'
+
+[[properties]]
+category = "Interval-bounded reachability"
+formula = '{prefix}P{opt}=? [F[1,5] "goal"]'
+
+[[properties]]
+category = "Reward-bounded reachability"
+formula = '{prefix}P{opt}=? [F{"r"}<=5 "goal"]'
+
+[[properties]]
+category = "Conditional probability"
+formula = '{prefix}P{opt}=? [F "goal" || F s=1]'
+
+[[properties]]
+category = "LTL"
+formula = '{prefix}P{opt}=? [G F "goal"]'
+
+[[properties]]
+category = "Reachability reward"
+formula = '{prefix}R{"r"}{opt}=? [F "goal"]'
+
+[[properties]]
+category = "Cumulative reward"
+formula = '{prefix}R{"r"}{opt}=? [C<=5]'
+
+[[properties]]
+category = "Total reward"
+formula = '{prefix}R{"r"}{opt}=? [C]'
+
+[[properties]]
+category = "Instantaneous reward"
+formula = '{prefix}R{"r"}{opt}=? [I=5]'
+
+[[properties]]
+category = "Discounted total reward"
+formula = '{prefix}R{"r"}{opt}=? [Cdiscount=9/10]'
+
+[[properties]]
+category = "Long-run average reward"
+formula = '{prefix}R{"r"}{opt}=? [LRA]'
+
+[[properties]]
+category = "Long-run average probability"
+formula = '{prefix}LRA{opt}=? ["goal"]'
+
+[[properties]]
+category = "Expected time"
+formula = '{prefix}T{opt}=? [F "goal"]'
+
+[[properties]]
+category = "Multi-objective"
+formula = 'multi(P{opt}=? [F "goal"], P>=1/10 [F "bad"])'
+
+[[properties]]
+category = "Lexicographic multi-objective"
+formula = 'multilex(P{opt}=? [F "goal"], P{opt}=? [F "bad"])'
+
+[[properties]]
+category = "Quantile"
+formula = 'quantile(min k, P{opt}>=1/2 [F{"r"}<=k "goal"])'

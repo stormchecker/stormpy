@@ -194,7 +194,18 @@ void define_jani(py::module& m) {
         .def_property_readonly("defined", &Constant::isDefined, "is constant defined by some expression")
         .def_property_readonly("name", &Constant::getName, "name of constant")
         .def_property_readonly("type", &Constant::getType, "type of constant")
-        .def_property_readonly("expression_variable", &Constant::getExpressionVariable, "expression variable for this constant");
+        .def_property_readonly("expression_variable", &Constant::getExpressionVariable, "expression variable for this constant")
+        .def_property_readonly("has_constraint", &Constant::hasConstraint, "is there a constraint on the possible values of the constant")
+        .def_property(
+            "constraint_expression",
+            [](Constant const& c) -> std::optional<storm::expressions::Expression> {
+                if (c.hasConstraint()) {
+                    return c.getConstraintExpression();
+                }
+                return std::nullopt;
+            },
+            &Constant::setConstraintExpression,
+            "expression constraining the possible values of the constant (e.g., the bounds of a bounded type), or None if there is no constraint");
 
     using RewardVisitor = storm::logic::RewardAccumulationEliminationVisitor;
     py::classh<RewardVisitor>(m, "RewardAccumulationEliminationVisitor", "Eliminate reward accumulations from formulas and properties")

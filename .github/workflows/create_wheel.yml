@@ -146,7 +146,7 @@ jobs:
           echo "deps=$PYTHON_DEPS" >> "$GITHUB_OUTPUT"
       - name: Build wheels (development)
         if: ${{ inputs.dev_build }}
-        uses: pypa/cibuildwheel@v4.2.1
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_PLATFORM: ${{ matrix.platform }}
           CIBW_ARCHS: ${{ matrix.archs }}
@@ -170,7 +170,7 @@ jobs:
             CCACHE_SLOPPINESS=file_macro
       - name: Build wheels (stable)
         if: ${{ !inputs.dev_build }}
-        uses: pypa/cibuildwheel@v4.2.1
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_PLATFORM: ${{ matrix.platform }}
           CIBW_ARCHS: ${{ matrix.archs }}

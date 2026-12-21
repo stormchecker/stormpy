@@ -520,6 +520,17 @@ class TestModelChecking:
         with pytest.raises(StormError):
             stormpy.model_checking(symbolic_model, prop, extract_scheduler=True)
 
+    @pytest.mark.parametrize("engine", [stormpy.Engine.DD, stormpy.Engine.HYBRID])
+    def test_unsupported_property(self, engine):
+        # Conditional probabilities are only supported by the sparse engine
+        program = stormpy.parse_prism_program(get_example_path("dtmc", "die.pm"))
+        prop = stormpy.parse_property('P=? [F "one" || F "done"]', program)
+        symbolic_model = stormpy.build_symbolic_model(program, prop)
+        with pytest.raises(StormError, match=f"The {engine} engine does not support the property"):
+            stormpy.model_checking(symbolic_model, prop, engine=engine)
+        sparse_model = stormpy.build_model(program, prop)
+        assert math.isclose(stormpy.model_checking(sparse_model, prop).get_value(0), 1 / 6, rel_tol=1e-6)
+
     def test_uncertainty_resolution_mode_required(self):
         program = stormpy.parse_prism_program(get_example_path("idtmc", "die-intervals.pm"))
         prop = stormpy.parse_property('P=? [ F "one"]')

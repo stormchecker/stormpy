@@ -1,3 +1,4 @@
+import json
 import pathlib
 import pytest
 import stormpy
@@ -128,6 +129,50 @@ class TestParseJaniModel:
         description = stormpy.io.SymbolicModelDescription(jani_model)
         assert not description.is_prism_program()
         assert description.is_jani_model()
+
+    def test_skip_unsupported_properties(self, tmp_path):
+        # Storm does not support step bounds on globally formulas
+        state = {"op": "=", "left": "s", "right": 0}
+        paths = {"supported": {"op": "F", "exp": state}, "unsupported": {"op": "G", "exp": state, "step-bounds": {"upper": 3}}}
+        model = {
+            "jani-version": 1,
+            "name": "example",
+            "type": "dtmc",
+            "variables": [{"name": "s", "type": "int", "initial-value": 0}],
+            "properties": [
+                {"name": name, "expression": {"op": "filter", "fun": "max", "states": {"op": "initial"}, "values": {"op": "Pmax", "exp": path}}}
+                for name, path in paths.items()
+            ],
+            "automata": [
+                {
+                    "name": "main",
+                    "locations": [{"name": "l"}],
+                    "initial-locations": ["l"],
+                    "edges": [{"location": "l", "destinations": [{"location": "l"}]}],
+                }
+            ],
+            "system": {"elements": [{"automaton": "main"}]},
+        }
+        json_string = json.dumps(model)
+        path = tmp_path / "example.jani"
+        path.write_text(json_string)
+
+        for parse, source in [(stormpy.parse_jani_model, path), (stormpy.parse_jani_model_from_string, json_string)]:
+            for arguments in [{}, {"skip_unsupported": True}]:
+                _, properties = parse(source, **arguments)
+                assert [prop.get_name() for prop in properties] == ["supported"]
+            with pytest.raises(RuntimeError, match='"unsupported".*Globally and step-bounds are not supported'):
+                parse(source, skip_unsupported=False)
+            # The property filter applies after parsing
+            with pytest.raises(RuntimeError, match='"unsupported"'):
+                parse(source, property_filter=["supported"], skip_unsupported=False)
+
+    def test_parse_supported_properties_without_skipping(self):
+        path = get_example_path("dtmc", "die.jani")
+        _, properties = stormpy.parse_jani_model(path)
+        _, all_properties = stormpy.parse_jani_model(path, skip_unsupported=False)
+        assert len(properties) > 0
+        assert [prop.get_name() for prop in all_properties] == [prop.get_name() for prop in properties]
 
 
 class TestInstantiate:

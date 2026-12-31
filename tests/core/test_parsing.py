@@ -163,9 +163,16 @@ class TestParseJaniModel:
                 assert [prop.get_name() for prop in properties] == ["supported"]
             with pytest.raises(RuntimeError, match='"unsupported".*Globally and step-bounds are not supported'):
                 parse(source, skip_unsupported=False)
-            # The property filter applies after parsing
+            # Only properties selected by the filter raise an error
+            _, properties = parse(source, property_filter=["supported"], skip_unsupported=False)
+            assert [prop.get_name() for prop in properties] == ["supported"]
             with pytest.raises(RuntimeError, match='"unsupported"'):
-                parse(source, property_filter=["supported"], skip_unsupported=False)
+                parse(source, property_filter=["unsupported"], skip_unsupported=False)
+            # Names without a property raise an error as well
+            with pytest.raises(RuntimeError, match="'unknown'"):
+                parse(source, property_filter=["supported", "unknown"], skip_unsupported=False)
+            _, properties = parse(source, property_filter=["supported", "unknown"])
+            assert [prop.get_name() for prop in properties] == ["supported"]
 
     def test_parse_supported_properties_without_skipping(self):
         path = get_example_path("dtmc", "die.jani")

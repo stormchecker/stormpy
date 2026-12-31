@@ -28,26 +28,38 @@ def parse_prism_program(path: PathLike, *, prism_compatibility: bool = False, si
     return developer.parse_program(_path(path), prism_compatibility=prism_compatibility, simplify=simplify)
 
 
-def parse_jani_model(path: PathLike, *, property_filter: Iterable[str] | None = None) -> tuple[JaniModel, list[Property]]:
+def parse_jani_model(path: PathLike, *, property_filter: Iterable[str] | None = None, skip_unsupported: bool = True) -> tuple[JaniModel, list[Property]]:
     """
     Parse a Jani model and the properties contained in it from file.
 
     :param path: Path to the Jani file (string or path-like object).
-    :param property_filter: (optional) Names of the properties to parse. If None, all properties are parsed.
+    :param property_filter: (optional) Names of the properties to return, in this order. If None, all properties are returned.
+    :param skip_unsupported: If True, properties which are not supported by the parser of Storm are skipped and missing in the returned list.
+        If False, such a property raises an error with its name and the reason if it is selected by the property filter.
+        A name in the property filter which does not belong to any property then raises an error as well.
     :return: Tuple of the Jani model and the list of properties.
     """
-    return developer.parse_jani_model(_path(path), property_filter=list(property_filter) if property_filter is not None else None)
+    return developer.parse_jani_model(
+        _path(path), property_filter=list(property_filter) if property_filter is not None else None, skip_unsupported=skip_unsupported
+    )
 
 
-def parse_jani_model_from_string(json_string: str, *, property_filter: Iterable[str] | None = None) -> tuple[JaniModel, list[Property]]:
+def parse_jani_model_from_string(
+    json_string: str, *, property_filter: Iterable[str] | None = None, skip_unsupported: bool = True
+) -> tuple[JaniModel, list[Property]]:
     """
     Parse a Jani model and the properties contained in it from a string.
 
     :param json_string: The Jani model in JSON format.
-    :param property_filter: (optional) Names of the properties to parse. If None, all properties are parsed.
+    :param property_filter: (optional) Names of the properties to return, in this order. If None, all properties are returned.
+    :param skip_unsupported: If True, properties which are not supported by the parser of Storm are skipped and missing in the returned list.
+        If False, such a property raises an error with its name and the reason if it is selected by the property filter.
+        A name in the property filter which does not belong to any property then raises an error as well.
     :return: Tuple of the Jani model and the list of properties.
     """
-    return developer.parse_jani_model_from_string(json_string, property_filter=list(property_filter) if property_filter is not None else None)
+    return developer.parse_jani_model_from_string(
+        json_string, property_filter=list(property_filter) if property_filter is not None else None, skip_unsupported=skip_unsupported
+    )
 
 
 def parse_properties(

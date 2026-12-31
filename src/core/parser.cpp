@@ -24,11 +24,12 @@ void define_parser(py::module& m) {
 void define_parsers_api_model_descriptions(py::module& m) {
     m.def("parse_program", &storm::api::parseProgram, "Parse Prism program", py::arg("filename"), py::arg("prism_compatibility") = false,
           py::arg("simplify") = true);
-    m.def("parse_jani_model", py::overload_cast<std::string const&, boost::optional<std::vector<std::string>> const&>(&storm::api::parseJaniModel),
-          "Parse Jani model and its properties", py::arg("filename"), py::arg("property_filter") = boost::none);
+    m.def("parse_jani_model", py::overload_cast<std::string const&, boost::optional<std::vector<std::string>> const&, bool>(&storm::api::parseJaniModel),
+          "Parse Jani model and its properties", py::arg("filename"), py::arg("property_filter") = boost::none, py::arg("skip_unsupported") = true);
     m.def("parse_jani_model_from_string",
-          py::overload_cast<std::string const&, boost::optional<std::vector<std::string>> const&>(&storm::api::parseJaniModelFromString),
-          "Parse Jani model and its properties from string", py::arg("jsonstring"), py::arg("property_filter") = boost::none);
+          py::overload_cast<std::string const&, boost::optional<std::vector<std::string>> const&, bool>(&storm::api::parseJaniModelFromString),
+          "Parse Jani model and its properties from string", py::arg("jsonstring"), py::arg("property_filter") = boost::none,
+          py::arg("skip_unsupported") = true);
 }
 
 void define_parsers_api_properties(py::module& m) {
